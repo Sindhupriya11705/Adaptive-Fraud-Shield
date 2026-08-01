@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Case {{ case.case_number }}{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <a href="{{ url_for('analyst.dashboard') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i> Back</a>
+    <h2 class="d-inline">Case: {{ case.case_number }}</h2>
+    <span class="badge bg-{{ 'success' if case.status == 'resolved' else 'info' if case.status == 'false_positive' else 'warning' if case.status == 'under_investigation' else 'danger' }} ms-2 fs-6">
+        {{ case.status|replace('_', ' ')|title }}
+    </span>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Case Details</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="detail-item"><label>Title</label><span>{{ case.title }}</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Priority</label><span class="badge bg-{{ 'danger' if case.priority == 'critical' else 'warning' if case.priority == 'high' else 'info' }}">{{ case.priority|title }}</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Suspect</label><span>{{ suspect.first_name }} {{ suspect.last_name }} ({{ suspect.username }})</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Risk Score</label><span>{{ "%.1f"|format(case.risk_score) if case.risk_score else 'N/A' }}</span></div></div>
+                    <div class="col-12"><div class="detail-item"><label>Description</label><span>{{ case.description or 'No description' }}</span></div></div>
+                </div>
+            </div>
+        </div>
+
+        {% if transaction %}
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Related Transaction</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4"><div class="detail-item"><label>Amount</label><span class="fw-bold">${{ "%.2f"|format(transaction.amount) }}</span></div></div>
+                    <div class="col-md-4"><div class="detail-item"><label>Merchant</label><span>{{ transaction.merchant }}</span></div></div>
+                    <div class="col-md-4"><div class="detail-item"><label>Status</label><span class="badge bg-{{ 'success' if transaction.status == 'approved' else 'danger' if transaction.status == 'blocked' else 'warning' }}">{{ transaction.status }}</span></div></div>
+                    <div class="col-md-4"><div class="detail-item"><label>Country</label><span>{{ transaction.country }}</span></div></div>
+                    <div class="col-md-4"><div class="detail-item"><label>Device</label><span>{{ transaction.device_type }}</span></div></div>
+                    <div class="col-md-4"><div class="detail-item"><label>Risk</label><span>{{ "%.0f"|format(transaction.risk_score) }}/100</span></div></div>
+                </div>
+            </div>
+        </div>
+
+        {% if risk_factors %}
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Risk Factors</h5></div>
+            <div class="card-body">
+                {% for f in risk_factors %}
+                <div class="d-flex align-items-center mb-2 p-2 border rounded">
+                    <span class="badge bg-{{ 'danger' if f.score > 60 else 'warning' if f.score > 30 else 'success' }} me-2">{{ f.score }}</span>
+                    <div><strong>{{ f.factor }}</strong><br><small class="text-muted">{{ f.description }}</small></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Actions -->
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Actions</h5></div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if case.status in ('open', 'under_investigation') %}
+                    <button class="btn btn-warning" onclick="updateCase('under_investigation')"><i class="bi bi-search me-1"></i>Mark Under Investigation</button>
+                    <button class="btn btn-success" onclick="resolveCase()"><i class="bi bi-check-circle me-1"></i>Resolve Case</button>
+                    <button class="btn btn-info" onclick="updateCase('false_positive')"><i class="bi bi-exclamation-circle me-1"></i>Mark False Positive</button>
+                    {% endif %}
+                    {% if case.status == 'resolved' or case.status == 'false_positive' %}
+                    <button class="btn btn-outline-warning" onclick="updateCase('open')"><i class="bi bi-arrow-counterclockwise me-1"></i>Reopen Case</button>
+                    {% endif %}
+                </div>
+
+                <hr>
+                <h6>Findings</h6>
+                <textarea class="form-control mb-2" id="findings" rows="3" placeholder="Enter investigation findings...">{{ case.findings or '' }}</textarea>
+                <button class="btn btn-outline-primary btn-sm" onclick="saveFindings()"><i class="bi bi-save me-1"></i>Save Findings</button>
+            </div>
+        </div>
+
+        <!-- Suspect Profile -->
+        <div class="card">
+            <div class="card-header"><h5 class="mb-0">Suspect Profile</h5></div>
+            <div class="card-body">
+                <div class="profile-stat"><span>Avg. Spending</span><strong>${{ "%.2f"|format(profile.avg_transaction_amount) }}</strong></div>
+                <div class="profile-stat"><span>Total Txns</span><strong>{{ profile.total_transactions }}</strong></div>
+                <div class="profile-stat"><span>Risk Tolerance</span><strong>{{ "%.2f"|format(profile.risk_tolerance) }}x</strong></div>
+                <div class="profile-stat"><span>False Positives</span><strong>{{ profile.false_positive_count }}</strong></div>
+                <div class="profile-stat"><span>Account Status</span>
+                    <strong class="text-{{ 'danger' if suspect.is_frozen else 'success' }}">{{ 'Frozen' if suspect.is_frozen else 'Active' }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+const caseId = {{ case.id }};
+
+async function updateCase(status) {
+    const resp = await fetch(`/analyst/case/${caseId}/update`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({status})
+    });
+    const r = await resp.json();
+    if (r.status === 'success') location.reload();
+}
+
+async function resolveCase() {
+    const resolution = prompt('Resolution summary:') || '';
+    const resp = await fetch(`/analyst/case/${caseId}/update`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({status: 'resolved', resolution})
+    });
+    const r = await resp.json();
+    if (r.status === 'success') location.reload();
+}
+
+async function saveFindings() {
+    const findings = document.getElementById('findings').value;
+    const resp = await fetch(`/analyst/case/${caseId}/update`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({findings})
+    });
+    const r = await resp.json();
+    alert(r.message);
+}
+</script>
+{% endblock %}

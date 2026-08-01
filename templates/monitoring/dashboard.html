@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Live Monitoring{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h2><i class="bi bi-broadcast me-2"></i>Real-Time Transaction Monitor</h2>
+        <p class="text-muted mb-0">Live fraud prevention monitoring</p>
+    </div>
+    <div>
+        <button class="btn btn-success btn-lg me-2" id="startBtn" onclick="startMonitoring()">
+            <i class="bi bi-play-fill me-1"></i>Start Monitoring
+        </button>
+        <button class="btn btn-danger btn-lg" id="stopBtn" onclick="stopMonitoring()" disabled>
+            <i class="bi bi-stop-fill me-1"></i>Stop Monitoring
+        </button>
+    </div>
+</div>
+
+<!-- Live Counters -->
+<div class="row g-4 mb-4">
+    <div class="col-md-2">
+        <div class="stat-card text-center">
+            <h3 class="text-primary mb-0" id="liveTotal">0</h3>
+            <small class="text-muted">Total Processed</small>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center">
+            <h3 class="text-info mb-0" id="liveTps">0</h3>
+            <small class="text-muted">Txns/sec</small>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center">
+            <h3 class="text-success mb-0" id="liveApproved">0</h3>
+            <small class="text-muted">Approved</small>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center">
+            <h3 class="text-danger mb-0" id="liveBlocked">0</h3>
+            <small class="text-muted">Blocked</small>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center">
+            <h3 class="text-warning mb-0" id="liveOtp">0</h3>
+            <small class="text-muted">OTP Pending</small>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="stat-card text-center">
+            <h3 class="text-secondary mb-0" id="liveResponse">0 ms</h3>
+            <small class="text-muted">Avg Response</small>
+        </div>
+    </div>
+</div>
+
+<!-- Live Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Live Risk Score Distribution</h5>
+                <span class="badge bg-success" id="monitorStatus">Stopped</span>
+            </div>
+            <div class="card-body">
+                <canvas id="liveRiskChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0">Status Breakdown</h5></div>
+            <div class="card-body">
+                <canvas id="liveStatusChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Live Transaction Stream -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-activity me-2"></i>Live Transaction Stream</h5>
+        <span class="pulse-dot" id="pulseDot" style="display:none;"></span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive" style="max-height:500px;overflow-y:auto;" id="liveStreamContainer">
+            <table class="table table-hover table-sm mb-0">
+                <thead class="sticky-top bg-white">
+                    <tr><th>Time</th><th>Merchant</th><th>Amount</th><th>Country</th><th>City</th><th>Device</th><th>IP</th><th>Risk</th><th>Status</th></tr>
+                </thead>
+                <tbody id="liveStreamBody">
+                    <tr id="emptyRow"><td colspan="9" class="text-center text-muted py-5">Click "Start Monitoring" to begin live transaction stream</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+let riskData = [];
+let liveRiskChart, liveStatusChart;
+
+// Initialize Charts
+const riskCtx = document.getElementById('liveRiskChart');
+liveRiskChart = new Chart(riskCtx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [{
+            label: 'Risk Score',
+            data: [],
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(239,68,68,0.1)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 3
+        }]
+    },
+    options: {
+        responsive: true,
+        animation: { duration: 0 },
+        scales: { y: { beginAtZero: true, max: 100 }, x: { display: false }},
+        plugins: { legend: { display: false }}
+    }
+});
+
+liveStatusChart = new Chart(document.getElementById('liveStatusChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Approved', 'Blocked', 'OTP Pending'],
+        datasets: [{ data: [0, 0, 0], backgroundColor: ['#10b981', '#ef4444', '#f59e0b'] }]
+    },
+    options: { responsive: true, animation: { duration: 0 }}
+});
+
+async function startMonitoring() {
+    const resp = await fetch('/monitoring/api/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken}
+    });
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    document.getElementById('monitorStatus').textContent = 'Live';
+    document.getElementById('monitorStatus').className = 'badge bg-danger';
+    document.getElementById('pulseDot').style.display = 'inline-block';
+    document.getElementById('emptyRow')?.remove();
+}
+
+async function stopMonitoring() {
+    const resp = await fetch('/monitoring/api/stop', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken}
+    });
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+    document.getElementById('monitorStatus').textContent = 'Stopped';
+    document.getElementById('monitorStatus').className = 'badge bg-success';
+    document.getElementById('pulseDot').style.display = 'none';
+}
+
+// WebSocket real-time updates
+if (typeof io !== 'undefined') {
+    const socket = io();
+    socket.emit('join_admin');
+
+    socket.on('live_transaction', function(data) {
+        const txn = data.transaction;
+        const stats = data.stats;
+
+        // Update counters
+        document.getElementById('liveTotal').textContent = stats.total_processed;
+        document.getElementById('liveTps').textContent = stats.transactions_per_sec;
+        document.getElementById('liveApproved').textContent = stats.approved;
+        document.getElementById('liveBlocked').textContent = stats.blocked;
+        document.getElementById('liveOtp').textContent = stats.otp_pending;
+        document.getElementById('liveResponse').textContent = stats.avg_response_time + ' ms';
+
+        // Update risk chart
+        riskData.push(txn.risk_score);
+        if (riskData.length > 50) riskData.shift();
+        liveRiskChart.data.labels = riskData.map((_, i) => i);
+        liveRiskChart.data.datasets[0].data = riskData;
+        liveRiskChart.update();
+
+        // Update status chart
+        liveStatusChart.data.datasets[0].data = [stats.approved, stats.blocked, stats.otp_pending];
+        liveStatusChart.update();
+
+        // Add to stream table
+        const tbody = document.getElementById('liveStreamBody');
+        const row = document.createElement('tr');
+        row.className = 'fade-in';
+        const riskClass = txn.risk_score <= 30 ? 'success' : txn.risk_score <= 60 ? 'warning' : 'danger';
+        const statusClass = txn.status === 'approved' ? 'success' : txn.status === 'blocked' ? 'danger' : 'warning';
+        row.innerHTML = `
+            <td class="small">${new Date(txn.created_at).toLocaleTimeString()}</td>
+            <td>${txn.merchant}</td>
+            <td class="fw-bold">$${txn.amount.toFixed(2)}</td>
+            <td>${txn.country || '-'}</td>
+            <td>${txn.city || '-'}</td>
+            <td><i class="bi bi-${txn.device_type === 'mobile' ? 'phone' : 'laptop'}"></i> ${txn.device_type || '-'}</td>
+            <td class="small">${txn.ip_address || '-'}</td>
+            <td><span class="badge bg-${riskClass}">${txn.risk_score.toFixed(0)}</span></td>
+            <td><span class="badge bg-${statusClass}">${txn.status}</span></td>`;
+        tbody.insertBefore(row, tbody.firstChild);
+        if (tbody.children.length > 50) tbody.removeChild(tbody.lastChild);
+    });
+}
+</script>
+{% endblock %}

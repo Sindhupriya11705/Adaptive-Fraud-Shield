@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h2><i class="bi bi-file-earmark-bar-graph me-2"></i>Reports & Analytics</h2>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <div class="card-body py-5">
+                <i class="bi bi-file-pdf text-danger" style="font-size:3rem;"></i>
+                <h5 class="mt-3">PDF Report</h5>
+                <p class="text-muted">Download comprehensive fraud prevention report in PDF format</p>
+                <a href="{{ url_for('admin.export', format_type='pdf') }}" class="btn btn-danger">
+                    <i class="bi bi-download me-1"></i>Download PDF
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <div class="card-body py-5">
+                <i class="bi bi-filetype-csv text-success" style="font-size:3rem;"></i>
+                <h5 class="mt-3">CSV Export</h5>
+                <p class="text-muted">Export transaction data in CSV format for analysis</p>
+                <a href="{{ url_for('admin.export', format_type='csv') }}" class="btn btn-success">
+                    <i class="bi bi-download me-1"></i>Download CSV
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <div class="card-body py-5">
+                <i class="bi bi-file-earmark-excel text-primary" style="font-size:3rem;"></i>
+                <h5 class="mt-3">Excel Report</h5>
+                <p class="text-muted">Download detailed Excel workbook with summary sheet</p>
+                <a href="{{ url_for('admin.export', format_type='excel') }}" class="btn btn-primary">
+                    <i class="bi bi-download me-1"></i>Download Excel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,495 @@
+{% extends "base.html" %}
+{% block title %}Customer Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h2><i class="bi bi-speedometer2 me-2"></i>Dashboard</h2>
+    <p class="text-muted">Welcome back, {{ user.first_name }}. Your account overview.</p>
+</div>
+
+<!-- Balance & Cards Row -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="card card-gradient-primary h-100">
+            <div class="card-body text-white">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <p class="card-label">Current Balance</p>
+                        <h2 class="card-value">${{ "%.2f"|format(user.balance) }}</h2>
+                    </div>
+                    <i class="bi bi-wallet2 card-icon"></i>
+                </div>
+                <div class="mt-3">
+                    <small>Account: {{ user.account_number }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card card-gradient-dark h-100">
+            <div class="card-body text-white">
+                <div class="card-chip"></div>
+                <div class="card-number mt-4">{{ user.card_number or '****-****-****-****' }}</div>
+                <div class="d-flex justify-content-between mt-3">
+                    <div>
+                        <small class="d-block text-white-50">Card Holder</small>
+                        <span>{{ user.first_name }} {{ user.last_name }}</span>
+                    </div>
+                    <div>
+                        <small class="d-block text-white-50">Expires</small>
+                        <span>{{ user.card_expiry or 'N/A' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-3">Risk Level</h6>
+                <div class="text-center">
+                    <div class="risk-gauge risk-{{ user.risk_level }}">
+                        <div class="risk-gauge-value">{{ user.risk_level|upper }}</div>
+                    </div>
+                    <div class="mt-2">
+                        <span class="badge bg-{{ 'success' if user.risk_level == 'low' else 'warning' if user.risk_level == 'medium' else 'danger' }} fs-6">
+                            {{ user.risk_level|title }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-primary-soft"><i class="bi bi-arrow-left-right"></i></div>
+            <div class="stat-info">
+                <h4>{{ stats.today }}</h4>
+                <p>Today's Transactions</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-success-soft"><i class="bi bi-check-circle"></i></div>
+            <div class="stat-info">
+                <h4>{{ stats.approved }}</h4>
+                <p>Approved</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-danger-soft"><i class="bi bi-shield-x"></i></div>
+            <div class="stat-info">
+                <h4>{{ stats.blocked }}</h4>
+                <p>Blocked</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-warning-soft"><i class="bi bi-bell"></i></div>
+            <div class="stat-info">
+                <h4>{{ unread_alerts }}</h4>
+                <p>Unread Alerts</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Make Payment & Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-send me-2"></i>Make Payment</h5>
+            </div>
+            <div class="card-body">
+                <form id="paymentForm">
+                    <div class="mb-3">
+                        <label class="form-label">Merchant</label>
+                        <select class="form-select" id="payMerchant" required>
+                            <option value="">Select Merchant...</option>
+                            {% for m in merchants %}
+                            <option value="{{ m }}">{{ m }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Amount ($)</label>
+                        <input type="number" class="form-control" id="payAmount" step="0.01" min="1" required placeholder="0.00">
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Country</label>
+                            <select class="form-select" id="payCountry">
+                                <option value="United States">United States</option>
+                                <option value="United Kingdom">United Kingdom</option>
+                                <option value="Canada">Canada</option>
+                                <option value="Germany">Germany</option>
+                                <option value="India">India</option>
+                                <option value="Australia">Australia</option>
+                                <option value="Japan">Japan</option>
+                                <option value="Nigeria">Nigeria</option>
+                                <option value="Russia">Russia</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">City</label>
+                            <input type="text" class="form-control" id="payCity" value="New York">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Type</label>
+                        <select class="form-select" id="payType">
+                            <option value="credit_card">Credit Card</option>
+                            <option value="debit_card">Debit Card</option>
+                            <option value="bank_transfer">Bank Transfer</option>
+                            <option value="wallet">Digital Wallet</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 btn-lg" id="payBtn">
+                        <i class="bi bi-credit-card me-2"></i>Pay Now
+                    </button>
+                </form>
+
+                <!-- Payment Result -->
+                <div id="paymentResult" class="mt-3" style="display:none;">
+                    <div class="alert" id="paymentAlert">
+                        <div id="paymentMessage"></div>
+                    </div>
+                    <div id="riskBreakdown" style="display:none;">
+                        <h6 class="mt-3">Risk Analysis</h6>
+                        <div id="riskFactorsList"></div>
+                        <div class="mt-2">
+                            <canvas id="riskContribChart" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>Spending Trend (30 Days)</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="spendingChart" height="280"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Behavior Profile & Recent Transactions -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-person-lines-fill me-2"></i>Behavior Profile</h5>
+            </div>
+            <div class="card-body">
+                <div class="profile-stat">
+                    <span>Avg. Spending</span>
+                    <strong>${{ "%.2f"|format(profile.avg_transaction_amount) }}</strong>
+                </div>
+                <div class="profile-stat">
+                    <span>Max. Transaction</span>
+                    <strong>${{ "%.2f"|format(profile.max_transaction_amount) }}</strong>
+                </div>
+                <div class="profile-stat">
+                    <span>Total Transactions</span>
+                    <strong>{{ profile.total_transactions }}</strong>
+                </div>
+                <div class="profile-stat">
+                    <span>Total Spent</span>
+                    <strong>${{ "%.2f"|format(profile.total_spent) }}</strong>
+                </div>
+                <div class="profile-stat">
+                    <span>Daily Avg.</span>
+                    <strong>{{ "%.1f"|format(profile.avg_daily_transactions) }} txns</strong>
+                </div>
+                <hr>
+                <h6>Top Merchants</h6>
+                <canvas id="merchantChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Recent Transactions</h5>
+                <a href="{{ url_for('customer.transactions') }}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Merchant</th>
+                                <th>Amount</th>
+                                <th>Risk</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for txn in recent_transactions %}
+                            <tr class="cursor-pointer" onclick="window.location='{{ url_for('customer.transaction_detail', transaction_id=txn.transaction_id) }}'">
+                                <td>{{ txn.created_at.strftime('%b %d, %H:%M') if txn.created_at else 'N/A' }}</td>
+                                <td>{{ txn.merchant }}</td>
+                                <td class="fw-bold">${{ "%.2f"|format(txn.amount) }}</td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="risk-dot risk-dot-{{ 'success' if txn.risk_score <= 30 else 'warning' if txn.risk_score <= 60 else 'danger' }}"></div>
+                                        <span>{{ "%.0f"|format(txn.risk_score) }}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ 'success' if txn.status == 'approved' else 'danger' if txn.status == 'blocked' else 'warning' if txn.status in ('held', 'otp_required') else 'secondary' }}">
+                                        {{ txn.status|replace('_', ' ')|title }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not recent_transactions %}
+                            <tr><td colspan="5" class="text-center text-muted py-4">No transactions yet. Make your first payment above!</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alerts -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-bell me-2"></i>Recent Alerts</h5>
+                <a href="{{ url_for('customer.alerts') }}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% for alert in recent_alerts %}
+                    <div class="list-group-item list-group-item-action d-flex align-items-start {{ 'bg-light' if not alert.is_read }}">
+                        <div class="alert-severity-icon me-3">
+                            <i class="bi bi-{{ 'exclamation-triangle-fill text-danger' if alert.severity == 'critical' else 'exclamation-circle-fill text-warning' if alert.severity == 'high' else 'info-circle-fill text-info' }}"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1">{{ alert.title }}</h6>
+                            <p class="mb-1 text-muted small">{{ alert.message }}</p>
+                            <small class="text-muted">{{ alert.created_at.strftime('%b %d, %Y %H:%M') if alert.created_at else '' }}</small>
+                        </div>
+                        <span class="badge bg-{{ 'danger' if alert.severity == 'critical' else 'warning' if alert.severity in ('high', 'medium') else 'info' }}">
+                            {{ alert.severity|title }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                    {% if not recent_alerts %}
+                    <div class="list-group-item text-center text-muted py-4">No alerts</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const spendingData = {{ spending_data|safe }};
+const favoriteMerchants = {{ favorite_merchants|safe }};
+const csrfToken = '{{ csrf_token() }}';
+
+// Spending Chart
+const spendingCtx = document.getElementById('spendingChart');
+if (spendingCtx) {
+    const labels = Object.keys(spendingData).sort();
+    const amounts = labels.map(d => spendingData[d].total || 0);
+    const counts = labels.map(d => spendingData[d].count || 0);
+
+    new Chart(spendingCtx, {
+        type: 'line',
+        data: {
+            labels: labels.map(d => new Date(d).toLocaleDateString('en-US', {month:'short', day:'numeric'})),
+            datasets: [{
+                label: 'Daily Spending ($)',
+                data: amounts,
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79,70,229,0.1)',
+                fill: true,
+                tension: 0.4,
+                pointRadius: 4,
+                pointBackgroundColor: '#4f46e5'
+            }, {
+                label: 'Transaction Count',
+                data: counts,
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16,185,129,0.1)',
+                fill: false,
+                tension: 0.4,
+                yAxisID: 'y1'
+            }]
+        },
+        options: {
+            responsive: true,
+            interaction: { intersect: false, mode: 'index' },
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'Amount ($)' }},
+                y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false },
+                       title: { display: true, text: 'Count' }}
+            }
+        }
+    });
+}
+
+// Merchant Pie Chart
+const merchantCtx = document.getElementById('merchantChart');
+if (merchantCtx && Object.keys(favoriteMerchants).length > 0) {
+    const mLabels = Object.keys(favoriteMerchants).slice(0, 6);
+    const mValues = mLabels.map(m => favoriteMerchants[m]);
+    new Chart(merchantCtx, {
+        type: 'doughnut',
+        data: {
+            labels: mLabels,
+            datasets: [{
+                data: mValues,
+                backgroundColor: ['#4f46e5','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4']
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 }}}}
+    });
+}
+
+// Payment Form
+document.getElementById('paymentForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('payBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+
+    const data = {
+        merchant: document.getElementById('payMerchant').value,
+        amount: parseFloat(document.getElementById('payAmount').value),
+        country: document.getElementById('payCountry').value,
+        city: document.getElementById('payCity').value,
+        payment_type: document.getElementById('payType').value,
+        device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+        browser: navigator.userAgent.includes('Chrome') ? 'Chrome' : 'Other',
+        os: navigator.platform
+    };
+
+    try {
+        const resp = await fetch('/customer/pay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify(data)
+        });
+        const result = await resp.json();
+        showPaymentResult(result);
+    } catch (err) {
+        showPaymentResult({ status: 'error', message: 'Network error. Please try again.' });
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-credit-card me-2"></i>Pay Now';
+});
+
+function showPaymentResult(result) {
+    const container = document.getElementById('paymentResult');
+    const alert = document.getElementById('paymentAlert');
+    const msg = document.getElementById('paymentMessage');
+    container.style.display = 'block';
+
+    const statusColors = {
+        'approved': 'alert-success',
+        'otp_required': 'alert-warning',
+        'held': 'alert-info',
+        'blocked': 'alert-danger',
+        'error': 'alert-danger'
+    };
+
+    alert.className = 'alert ' + (statusColors[result.status] || 'alert-info');
+
+    const statusIcons = {
+        'approved': 'check-circle-fill',
+        'otp_required': 'shield-lock-fill',
+        'held': 'pause-circle-fill',
+        'blocked': 'x-octagon-fill',
+        'error': 'exclamation-triangle-fill'
+    };
+
+    msg.innerHTML = `<i class="bi bi-${statusIcons[result.status] || 'info-circle'} me-2"></i><strong>${result.status.replace('_',' ').toUpperCase()}</strong>: ${result.message}`;
+
+    if (result.new_balance !== undefined) {
+        msg.innerHTML += `<br><small>New Balance: $${result.new_balance.toFixed(2)}</small>`;
+    }
+
+    // Show risk breakdown
+    if (result.analysis) {
+        const breakdown = document.getElementById('riskBreakdown');
+        breakdown.style.display = 'block';
+        const factorsList = document.getElementById('riskFactorsList');
+        factorsList.innerHTML = '';
+
+        if (result.analysis.risk_factors) {
+            result.analysis.risk_factors.forEach(f => {
+                const color = f.severity === 'high' ? 'danger' : f.severity === 'medium' ? 'warning' : 'info';
+                factorsList.innerHTML += `
+                    <div class="risk-factor-item d-flex align-items-center mb-2">
+                        <span class="badge bg-${color} me-2">${f.score}</span>
+                        <div>
+                            <strong>${f.factor}</strong>
+                            <div class="text-muted small">${f.description}</div>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        // Contribution chart
+        if (result.analysis.contribution_percentages) {
+            const contrib = result.analysis.contribution_percentages;
+            const existingChart = Chart.getChart('riskContribChart');
+            if (existingChart) existingChart.destroy();
+
+            new Chart(document.getElementById('riskContribChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(contrib).map(k => k.charAt(0).toUpperCase() + k.slice(1)),
+                    datasets: [{
+                        label: 'Risk Contribution %',
+                        data: Object.values(contrib),
+                        backgroundColor: Object.values(contrib).map(v =>
+                            v > 20 ? '#ef4444' : v > 10 ? '#f59e0b' : '#10b981'
+                        )
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    indexAxis: 'y',
+                    scales: { x: { beginAtZero: true, max: 100 }},
+                    plugins: { legend: { display: false }}
+                }
+            });
+        }
+    }
+
+    // Handle OTP
+    if (result.status === 'otp_required') {
+        document.getElementById('otpTransactionId').value = result.transaction_id;
+        document.getElementById('otpHintText').textContent = 'Demo OTP: ' + (result.otp_hint || '');
+        const modal = new bootstrap.Modal(document.getElementById('otpModal'));
+        modal.show();
+        startOtpTimer(result.expires_in || 300);
+    }
+}
+</script>
+{% endblock %}

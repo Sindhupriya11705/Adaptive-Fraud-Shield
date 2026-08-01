@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4 d-flex justify-content-between align-items-center">
+    <h2><i class="bi bi-bell me-2"></i>Fraud Alerts</h2>
+    <button class="btn btn-outline-primary btn-sm" onclick="markAllRead()"><i class="bi bi-check-all me-1"></i>Mark All Read</button>
+</div>
+
+<div class="list-group">
+    {% for alert in alerts %}
+    <div class="list-group-item list-group-item-action {{ 'border-start border-3 border-' + ('danger' if alert.severity == 'critical' else 'warning' if alert.severity in ('high','medium') else 'info') }} {{ '' if alert.is_read else 'bg-light' }}" id="alert-{{ alert.id }}">
+        <div class="d-flex align-items-start">
+            <div class="me-3 mt-1">
+                <i class="bi bi-{{ 'exclamation-triangle-fill text-danger' if alert.severity == 'critical' else 'exclamation-circle-fill text-warning' if alert.severity == 'high' else 'bell-fill text-info' }}" style="font-size:1.5rem;"></i>
+            </div>
+            <div class="flex-grow-1">
+                <div class="d-flex justify-content-between">
+                    <h6 class="mb-1">{{ alert.title }}</h6>
+                    <small class="text-muted">{{ alert.created_at.strftime('%b %d, %H:%M') if alert.created_at else '' }}</small>
+                </div>
+                <p class="mb-1">{{ alert.message }}</p>
+                <div class="d-flex gap-2">
+                    <span class="badge bg-{{ 'danger' if alert.severity == 'critical' else 'warning' if alert.severity in ('high','medium') else 'info' }}">{{ alert.severity|title }}</span>
+                    <span class="badge bg-secondary">{{ alert.alert_type|replace('_', ' ')|title }}</span>
+                    <span class="badge bg-outline-secondary">{{ alert.channel }}</span>
+                    {% if alert.risk_score %}<span class="badge bg-dark">Risk: {{ "%.0f"|format(alert.risk_score) }}</span>{% endif %}
+                </div>
+            </div>
+            {% if not alert.is_read %}
+            <button class="btn btn-sm btn-outline-secondary ms-2" onclick="markRead({{ alert.id }})"><i class="bi bi-check"></i></button>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    {% if not alerts %}
+    <div class="text-center text-muted py-5"><i class="bi bi-bell-slash" style="font-size:3rem;"></i><p class="mt-2">No alerts</p></div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+async function markRead(alertId) {
+    await fetch('/customer/alerts/mark-read', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({alert_id: alertId})
+    });
+    document.getElementById('alert-' + alertId).classList.remove('bg-light');
+}
+async function markAllRead() {
+    await fetch('/customer/alerts/mark-all-read', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken}
+    });
+    document.querySelectorAll('.list-group-item').forEach(el => el.classList.remove('bg-light'));
+}
+</script>
+{% endblock %}

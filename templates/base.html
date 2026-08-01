@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}FraudShield{% endblock %} - Adaptive AI Fraud Prevention</title>
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <!-- Sidebar Navigation -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <i class="bi bi-shield-lock-fill"></i>
+            <span>FraudShield</span>
+        </div>
+        <nav class="sidebar-nav">
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('admin.users') }}" class="nav-link {% if request.endpoint == 'admin.users' %}active{% endif %}">
+                <i class="bi bi-people"></i><span>Users</span>
+            </a>
+            <a href="{{ url_for('admin.transactions') }}" class="nav-link {% if request.endpoint == 'admin.transactions' %}active{% endif %}">
+                <i class="bi bi-credit-card-2-front"></i><span>Transactions</span>
+            </a>
+            <a href="{{ url_for('monitoring.dashboard') }}" class="nav-link {% if request.endpoint == 'monitoring.dashboard' %}active{% endif %}">
+                <i class="bi bi-broadcast"></i><span>Live Monitor</span>
+            </a>
+            <a href="{{ url_for('admin.audit_logs') }}" class="nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}">
+                <i class="bi bi-journal-text"></i><span>Audit Logs</span>
+            </a>
+            <a href="{{ url_for('admin.reports') }}" class="nav-link {% if request.endpoint == 'admin.reports' %}active{% endif %}">
+                <i class="bi bi-file-earmark-bar-graph"></i><span>Reports</span>
+            </a>
+            {% elif current_user.role == 'customer' %}
+            <a href="{{ url_for('customer.dashboard') }}" class="nav-link {% if request.endpoint == 'customer.dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('customer.transactions') }}" class="nav-link {% if request.endpoint == 'customer.transactions' %}active{% endif %}">
+                <i class="bi bi-credit-card-2-front"></i><span>Transactions</span>
+            </a>
+            <a href="{{ url_for('customer.behavior_profile') }}" class="nav-link {% if request.endpoint == 'customer.behavior_profile' %}active{% endif %}">
+                <i class="bi bi-person-lines-fill"></i><span>My Profile</span>
+            </a>
+            <a href="{{ url_for('customer.alerts') }}" class="nav-link {% if request.endpoint == 'customer.alerts' %}active{% endif %}">
+                <i class="bi bi-bell"></i><span>Alerts</span>
+                <span class="badge bg-danger ms-auto alert-badge" id="alertBadge" style="display:none;">0</span>
+            </a>
+            {% elif current_user.role == 'analyst' %}
+            <a href="{{ url_for('analyst.dashboard') }}" class="nav-link {% if request.endpoint == 'analyst.dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+            </a>
+            {% endif %}
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">
+                    {{ current_user.first_name[0] }}{{ current_user.last_name[0] }}
+                </div>
+                <div class="user-details">
+                    <div class="user-name">{{ current_user.first_name }} {{ current_user.last_name }}</div>
+                    <div class="user-role">{{ current_user.role|title }}</div>
+                </div>
+            </div>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-light btn-sm w-100 mt-2">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content" id="mainContent">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <button class="btn btn-link sidebar-toggle" id="sidebarToggle">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="top-bar-right">
+                <button class="btn btn-link theme-toggle" id="themeToggle" title="Toggle Dark Mode">
+                    <i class="bi bi-moon-fill"></i>
+                </button>
+                <div class="notification-bell" id="notifBell">
+                    <i class="bi bi-bell"></i>
+                    <span class="notif-dot" id="notifDot" style="display:none;"></span>
+                </div>
+                <span class="top-bar-user">{{ current_user.first_name }}</span>
+            </div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="container-fluid px-4 mt-3">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                <i class="bi bi-{% if category == 'success' %}check-circle{% elif category == 'danger' %}exclamation-triangle{% elif category == 'warning' %}exclamation-circle{% else %}info-circle{% endif %}-fill me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Page Content -->
+        <div class="container-fluid px-4 py-3">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+    {% else %}
+        {% block public_content %}{% endblock %}
+    {% endif %}
+
+    <!-- Toast Container for Notifications -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+    <!-- OTP Modal -->
+    <div class="modal fade" id="otpModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title"><i class="bi bi-shield-lock me-2"></i>OTP Verification Required</h5>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <div class="otp-icon mb-3">
+                        <i class="bi bi-phone" style="font-size:3rem;color:var(--primary);"></i>
+                    </div>
+                    <p class="mb-3">Enter the OTP sent to your registered device</p>
+                    <p class="text-muted small mb-1" id="otpHintText"></p>
+                    <div class="otp-inputs d-flex justify-content-center gap-2 mb-3">
+                        <input type="text" class="form-control otp-input" maxlength="1" data-index="0">
+                        <input type="text" class="form-control otp-input" maxlength="1" data-index="1">
+                        <input type="text" class="form-control otp-input" maxlength="1" data-index="2">
+                        <input type="text" class="form-control otp-input" maxlength="1" data-index="3">
+                        <input type="text" class="form-control otp-input" maxlength="1" data-index="4">
+                        <input type="text" class="form-control otp-input" maxlength="1" data-index="5">
+                    </div>
+                    <div class="countdown-timer mb-3">
+                        <span>Time remaining: </span><span id="otpTimer" class="fw-bold text-danger">5:00</span>
+                    </div>
+                    <div id="otpError" class="text-danger mb-2" style="display:none;"></div>
+                    <input type="hidden" id="otpTransactionId">
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary" id="resendOtpBtn">
+                        <i class="bi bi-arrow-clockwise"></i> Resend OTP
+                    </button>
+                    <div>
+                        <button type="button" class="btn btn-outline-danger me-2" id="cancelOtpBtn">Cancel</button>
+                        <button type="button" class="btn btn-primary" id="verifyOtpBtn">
+                            <i class="bi bi-check-lg"></i> Verify OTP
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.27.1/plotly.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

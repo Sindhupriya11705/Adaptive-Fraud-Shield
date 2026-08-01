@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Analyst Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h2><i class="bi bi-search me-2"></i>Fraud Analyst Dashboard</h2>
+</div>
+
+<!-- Case Stats -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card"><div class="stat-icon bg-danger-soft"><i class="bi bi-folder2-open"></i></div>
+        <div class="stat-info"><h4>{{ open_cases }}</h4><p>Open Cases</p></div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card"><div class="stat-icon bg-warning-soft"><i class="bi bi-search"></i></div>
+        <div class="stat-info"><h4>{{ investigating }}</h4><p>Under Investigation</p></div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card"><div class="stat-icon bg-success-soft"><i class="bi bi-check-circle"></i></div>
+        <div class="stat-info"><h4>{{ resolved_today }}</h4><p>Resolved Today</p></div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card"><div class="stat-icon bg-info-soft"><i class="bi bi-exclamation-circle"></i></div>
+        <div class="stat-info"><h4>{{ false_positives }}</h4><p>False Positives</p></div></div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Held Transactions -->
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-pause-circle me-2"></i>Held Transactions (Pending Review)</h5></div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height:400px;overflow-y:auto;">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead class="sticky-top bg-white"><tr><th>Date</th><th>User</th><th>Amount</th><th>Merchant</th><th>Risk</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            {% for txn in held_transactions %}
+                            <tr>
+                                <td class="small">{{ txn.created_at.strftime('%m/%d %H:%M') if txn.created_at else '' }}</td>
+                                <td>{{ txn.user_id }}</td>
+                                <td class="fw-bold">${{ "%.2f"|format(txn.amount) }}</td>
+                                <td>{{ txn.merchant }}</td>
+                                <td><span class="badge bg-{{ 'danger' if txn.risk_score > 60 else 'warning' }}">{{ "%.0f"|format(txn.risk_score) }}</span></td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-success" onclick="approveTxn('{{ txn.transaction_id }}')" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                        <button class="btn btn-outline-danger" onclick="rejectTxn('{{ txn.transaction_id }}')" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-outline-primary" onclick="openCase('{{ txn.transaction_id }}', {{ txn.user_id }})" title="Open Case"><i class="bi bi-folder-plus"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not held_transactions %}
+                            <tr><td colspan="6" class="text-center text-muted py-3">No held transactions</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Cases -->
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-person-badge me-2"></i>My Assigned Cases</h5></div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush" style="max-height:400px;overflow-y:auto;">
+                    {% for case in my_cases %}
+                    <a href="{{ url_for('analyst.case_detail', case_id=case.id) }}" class="list-group-item list-group-item-action">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold">{{ case.case_number }}</div>
+                                <small class="text-muted">{{ case.title }}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-{{ 'danger' if case.priority == 'critical' else 'warning' if case.priority == 'high' else 'info' }}">{{ case.priority }}</span>
+                                <br><small class="text-muted">{{ case.status|replace('_', ' ') }}</small>
+                            </div>
+                        </div>
+                    </a>
+                    {% endfor %}
+                    {% if not my_cases %}
+                    <div class="list-group-item text-center text-muted py-3">No assigned cases</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- All Cases -->
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0"><i class="bi bi-folder me-2"></i>All Cases</h5></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+                <thead><tr><th>Case #</th><th>Title</th><th>User</th><th>Priority</th><th>Status</th><th>Risk Score</th><th>Created</th></tr></thead>
+                <tbody>
+                    {% for case in all_cases %}
+                    <tr class="cursor-pointer" onclick="window.location='{{ url_for('analyst.case_detail', case_id=case.id) }}'">
+                        <td><code>{{ case.case_number }}</code></td>
+                        <td>{{ case.title }}</td>
+                        <td>{{ case.user_id }}</td>
+                        <td><span class="badge bg-{{ 'danger' if case.priority == 'critical' else 'warning' if case.priority == 'high' else 'info' if case.priority == 'medium' else 'secondary' }}">{{ case.priority }}</span></td>
+                        <td><span class="badge bg-{{ 'success' if case.status == 'resolved' else 'info' if case.status == 'false_positive' else 'warning' if case.status == 'under_investigation' else 'danger' }}">{{ case.status|replace('_', ' ')|title }}</span></td>
+                        <td>{{ "%.0f"|format(case.risk_score) if case.risk_score else '-' }}</td>
+                        <td class="small">{{ case.created_at.strftime('%m/%d %H:%M') if case.created_at else '' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Recent High-Severity Alerts -->
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0"><i class="bi bi-bell me-2"></i>High-Severity Alerts</h5></div>
+    <div class="card-body p-0">
+        <div class="list-group list-group-flush" style="max-height:300px;overflow-y:auto;">
+            {% for alert in recent_alerts %}
+            <div class="list-group-item d-flex align-items-center">
+                <i class="bi bi-exclamation-triangle-fill text-{{ 'danger' if alert.severity == 'critical' else 'warning' }} me-3"></i>
+                <div class="flex-grow-1">
+                    <div class="fw-semibold">{{ alert.title }}</div>
+                    <small class="text-muted">{{ alert.message[:100] }}...</small>
+                </div>
+                <small class="text-muted">{{ alert.created_at.strftime('%H:%M') if alert.created_at else '' }}</small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+
+async function approveTxn(txnId) {
+    const notes = prompt('Approval notes (optional):') || '';
+    const resp = await fetch('/analyst/approve-transaction', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({transaction_id: txnId, notes})
+    });
+    const r = await resp.json();
+    alert(r.message);
+    location.reload();
+}
+
+async function rejectTxn(txnId) {
+    const notes = prompt('Rejection reason:') || '';
+    const resp = await fetch('/analyst/reject-transaction', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({transaction_id: txnId, notes})
+    });
+    const r = await resp.json();
+    alert(r.message);
+    location.reload();
+}
+
+async function openCase(txnId, userId) {
+    const title = prompt('Case title:', 'Fraud Investigation') || 'Fraud Investigation';
+    const resp = await fetch('/analyst/case/create', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({transaction_id: txnId, user_id: userId, title, priority: 'high'})
+    });
+    const r = await resp.json();
+    alert('Case created: ' + r.case_number);
+    location.reload();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}User Management{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h2><i class="bi bi-people me-2"></i>User Management</h2>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr><th>ID</th><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Balance</th><th>Risk</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for user in users.items %}
+                    <tr>
+                        <td>{{ user.id }}</td>
+                        <td>{{ user.first_name }} {{ user.last_name }}</td>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.email }}</td>
+                        <td><span class="badge bg-{{ 'primary' if user.role == 'admin' else 'info' if user.role == 'analyst' else 'secondary' }}">{{ user.role }}</span></td>
+                        <td>${{ "%.2f"|format(user.balance) }}</td>
+                        <td><span class="badge bg-{{ 'success' if user.risk_level == 'low' else 'warning' if user.risk_level == 'medium' else 'danger' }}">{{ user.risk_level }}</span></td>
+                        <td>
+                            {% if user.is_frozen %}<span class="badge bg-danger">Frozen</span>
+                            {% elif not user.is_active %}<span class="badge bg-secondary">Inactive</span>
+                            {% else %}<span class="badge bg-success">Active</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if user.role != 'admin' %}
+                            <div class="btn-group btn-group-sm">
+                                {% if user.is_frozen %}
+                                <button class="btn btn-outline-success" onclick="toggleUser({{ user.id }}, 'unfreeze')"><i class="bi bi-unlock"></i></button>
+                                {% else %}
+                                <button class="btn btn-outline-danger" onclick="toggleUser({{ user.id }}, 'freeze')"><i class="bi bi-lock"></i></button>
+                                {% endif %}
+                                {% if user.is_active %}
+                                <button class="btn btn-outline-warning" onclick="toggleUser({{ user.id }}, 'deactivate')"><i class="bi bi-person-x"></i></button>
+                                {% else %}
+                                <button class="btn btn-outline-success" onclick="toggleUser({{ user.id }}, 'activate')"><i class="bi bi-person-check"></i></button>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if users.pages > 1 %}
+    <div class="card-footer">
+        <nav><ul class="pagination justify-content-center mb-0">
+            {% if users.has_prev %}<li class="page-item"><a class="page-link" href="?page={{ users.prev_num }}">&laquo;</a></li>{% endif %}
+            {% for p in users.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                {% if p %}<li class="page-item {{ 'active' if p == users.page }}"><a class="page-link" href="?page={{ p }}">{{ p }}</a></li>
+                {% else %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+            {% endfor %}
+            {% if users.has_next %}<li class="page-item"><a class="page-link" href="?page={{ users.next_num }}">&raquo;</a></li>{% endif %}
+        </ul></nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+async function toggleUser(userId, action) {
+    if (!confirm(`Are you sure you want to ${action} this user?`)) return;
+    const resp = await fetch(`/admin/api/toggle-user/${userId}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({action})
+    });
+    const result = await resp.json();
+    if (result.status === 'success') location.reload();
+}
+</script>
+{% endblock %}

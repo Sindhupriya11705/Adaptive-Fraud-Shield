@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Transaction Detail{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <a href="{{ url_for('admin.transactions') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i> Back</a>
+    <h2 class="d-inline">Transaction Detail (Admin View)</h2>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between">
+                <h5 class="mb-0">Transaction Info</h5>
+                <span class="badge bg-{{ 'success' if transaction.status == 'approved' else 'danger' if transaction.status == 'blocked' else 'warning' }} fs-6">{{ transaction.status|upper }}</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="detail-item"><label>Transaction ID</label><span><code>{{ transaction.transaction_id }}</code></span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>User</label><span>{{ user.first_name }} {{ user.last_name }} (ID: {{ user.id }})</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Amount</label><span class="fs-4 fw-bold">${{ "%.2f"|format(transaction.amount) }}</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Merchant</label><span>{{ transaction.merchant }} ({{ transaction.merchant_category or 'N/A' }})</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Location</label><span>{{ transaction.city }}, {{ transaction.country }}</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>IP / Device</label><span>{{ transaction.ip_address }} / {{ transaction.device_type }}</span></div></div>
+                    <div class="col-md-6"><div class="detail-item"><label>Decision</label><span>{{ transaction.decision or 'Pending' }}</span></div></div>
+                    <div class="col-12"><div class="detail-item"><label>Reason</label><span>{{ transaction.decision_reason or 'N/A' }}</span></div></div>
+                </div>
+            </div>
+        </div>
+
+        {% if risk_factors %}
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-lightbulb me-2"></i>Explainable AI - Risk Factors</h5></div>
+            <div class="card-body">
+                {% for f in risk_factors %}
+                <div class="d-flex align-items-center mb-3 p-2 border rounded">
+                    <span class="badge bg-{{ 'danger' if f.score > 60 else 'warning' if f.score > 30 else 'success' }} me-3" style="min-width:40px;">{{ f.score }}</span>
+                    <div><strong>{{ f.factor }}</strong><br><small class="text-muted">{{ f.description }}</small></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0">Risk Score</h5></div>
+            <div class="card-body text-center">
+                <div class="risk-score-circle risk-{{ 'success' if transaction.risk_score <= 30 else 'warning' if transaction.risk_score <= 60 else 'danger' }}">
+                    <span class="risk-score-value">{{ "%.0f"|format(transaction.risk_score) }}</span>
+                    <span class="risk-score-label">/ 100</span>
+                </div>
+            </div>
+        </div>
+
+        {% if risk_record %}
+        <div class="card">
+            <div class="card-header"><h5 class="mb-0">Score Breakdown</h5></div>
+            <div class="card-body">
+                <canvas id="breakdownChart" height="300"></canvas>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if risk_record %}
+<script>
+new Chart(document.getElementById('breakdownChart'), {
+    type: 'radar',
+    data: {
+        labels: ['Amount', 'Location', 'Device', 'Merchant', 'Velocity', 'Frequency', 'Time', 'Country', 'IP', 'Behavior'],
+        datasets: [{
+            label: 'Risk Score',
+            data: [{{ risk_record.amount_score }}, {{ risk_record.location_score }}, {{ risk_record.device_score }},
+                   {{ risk_record.merchant_score }}, {{ risk_record.velocity_score }}, {{ risk_record.frequency_score }},
+                   {{ risk_record.time_score }}, {{ risk_record.country_score }}, {{ risk_record.ip_score }}, {{ risk_record.behavior_score }}],
+            borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.15)', pointBackgroundColor: '#ef4444'
+        }]
+    },
+    options: { scales: { r: { beginAtZero: true, max: 100 }}, plugins: { legend: { display: false }}}
+});
+</script>
+{% endif %}
+{% endblock %}

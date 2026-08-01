@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Behavior Profile{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h2><i class="bi bi-person-lines-fill me-2"></i>My Behavior Profile</h2>
+    <p class="text-muted">Your spending patterns learned by the AI system</p>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-primary-soft"><i class="bi bi-cash-stack"></i></div>
+            <div class="stat-info"><h4>${{ "%.2f"|format(profile.avg_transaction_amount) }}</h4><p>Avg. Transaction</p></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-success-soft"><i class="bi bi-graph-up-arrow"></i></div>
+            <div class="stat-info"><h4>${{ "%.2f"|format(profile.max_transaction_amount) }}</h4><p>Max Transaction</p></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-info-soft"><i class="bi bi-hash"></i></div>
+            <div class="stat-info"><h4>{{ profile.total_transactions }}</h4><p>Total Transactions</p></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon bg-warning-soft"><i class="bi bi-wallet2"></i></div>
+            <div class="stat-info"><h4>${{ "%.2f"|format(profile.total_spent) }}</h4><p>Total Spent</p></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>Spending Timeline (30 Days)</h5></div>
+            <div class="card-body"><canvas id="timelineChart" height="300"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-clock me-2"></i>Activity Patterns</h5></div>
+            <div class="card-body">
+                <div class="profile-stat"><span>Avg. Transaction Hour</span><strong>{{ "%.0f"|format(profile.avg_transaction_hour) }}:00</strong></div>
+                <div class="profile-stat"><span>Daily Avg. Transactions</span><strong>{{ "%.1f"|format(profile.avg_daily_transactions) }}</strong></div>
+                <div class="profile-stat"><span>Max Daily Transactions</span><strong>{{ profile.max_daily_transactions }}</strong></div>
+                <div class="profile-stat"><span>Primary Device</span><strong>{{ profile.primary_device or 'N/A' }}</strong></div>
+                <div class="profile-stat"><span>Risk Tolerance</span><strong>{{ "%.2f"|format(profile.risk_tolerance) }}x</strong></div>
+                <div class="profile-stat"><span>False Positives</span><strong>{{ profile.false_positive_count }}</strong></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const spendingData = {{ spending_data|safe }};
+const labels = Object.keys(spendingData).sort();
+const amounts = labels.map(d => spendingData[d].total || 0);
+
+new Chart(document.getElementById('timelineChart'), {
+    type: 'bar',
+    data: {
+        labels: labels.map(d => new Date(d).toLocaleDateString('en-US', {month:'short', day:'numeric'})),
+        datasets: [{
+            label: 'Daily Spending ($)',
+            data: amounts,
+            backgroundColor: 'rgba(79,70,229,0.6)',
+            borderColor: '#4f46e5',
+            borderWidth: 1,
+            borderRadius: 4
+        }]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true }}}
+});
+</script>
+{% endblock %}

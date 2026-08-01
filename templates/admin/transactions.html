@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}All Transactions{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h2><i class="bi bi-credit-card-2-front me-2"></i>All Transactions</h2>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('admin.transactions') }}" class="btn btn-{{ 'primary' if not status_filter and not risk_filter else 'outline-primary' }} btn-sm">All</a>
+            <a href="{{ url_for('admin.transactions', status='approved') }}" class="btn btn-{{ 'success' if status_filter == 'approved' else 'outline-success' }} btn-sm">Approved</a>
+            <a href="{{ url_for('admin.transactions', status='blocked') }}" class="btn btn-{{ 'danger' if status_filter == 'blocked' else 'outline-danger' }} btn-sm">Blocked</a>
+            <a href="{{ url_for('admin.transactions', status='held') }}" class="btn btn-{{ 'info' if status_filter == 'held' else 'outline-info' }} btn-sm">Held</a>
+            <a href="{{ url_for('admin.transactions', status='otp_required') }}" class="btn btn-{{ 'warning' if status_filter == 'otp_required' else 'outline-warning' }} btn-sm">OTP Pending</a>
+            <a href="{{ url_for('admin.transactions', risk='high') }}" class="btn btn-{{ 'danger' if risk_filter == 'high' else 'outline-danger' }} btn-sm">High Risk</a>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+                <thead><tr><th>Date</th><th>ID</th><th>User</th><th>Merchant</th><th>Amount</th><th>Country</th><th>Device</th><th>Risk</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for txn in transactions.items %}
+                    <tr class="cursor-pointer" onclick="window.location='{{ url_for('admin.transaction_detail', transaction_id=txn.transaction_id) }}'">
+                        <td class="small">{{ txn.created_at.strftime('%m/%d %H:%M') if txn.created_at else '' }}</td>
+                        <td><code class="small">{{ txn.transaction_id[:10] }}...</code></td>
+                        <td>{{ txn.user_id }}</td>
+                        <td>{{ txn.merchant }}</td>
+                        <td class="fw-bold">${{ "%.2f"|format(txn.amount) }}</td>
+                        <td>{{ txn.country or '-' }}</td>
+                        <td>{{ txn.device_type or '-' }}</td>
+                        <td><div class="progress" style="height:18px;width:70px;"><div class="progress-bar bg-{{ 'success' if txn.risk_score <= 30 else 'warning' if txn.risk_score <= 60 else 'danger' }}" style="width:{{ txn.risk_score }}%">{{ "%.0f"|format(txn.risk_score) }}</div></div></td>
+                        <td><span class="badge bg-{{ 'success' if txn.status == 'approved' else 'danger' if txn.status == 'blocked' else 'warning' if txn.status in ('held','otp_required') else 'secondary' }}">{{ txn.status }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if transactions.pages > 1 %}
+    <div class="card-footer">
+        <nav><ul class="pagination justify-content-center mb-0">
+            {% if transactions.has_prev %}<li class="page-item"><a class="page-link" href="?page={{ transactions.prev_num }}&status={{ status_filter }}&risk={{ risk_filter }}">&laquo;</a></li>{% endif %}
+            {% for p in transactions.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                {% if p %}<li class="page-item {{ 'active' if p == transactions.page }}"><a class="page-link" href="?page={{ p }}&status={{ status_filter }}&risk={{ risk_filter }}">{{ p }}</a></li>
+                {% else %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+            {% endfor %}
+            {% if transactions.has_next %}<li class="page-item"><a class="page-link" href="?page={{ transactions.next_num }}&status={{ status_filter }}&risk={{ risk_filter }}">&raquo;</a></li>{% endif %}
+        </ul></nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

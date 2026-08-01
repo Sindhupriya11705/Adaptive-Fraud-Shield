@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Transaction Details{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <a href="{{ url_for('customer.transactions') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i> Back</a>
+    <h2 class="d-inline"><i class="bi bi-receipt me-2"></i>Transaction Details</h2>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- Transaction Info -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Transaction Information</h5>
+                <span class="badge bg-{{ 'success' if transaction.status == 'approved' else 'danger' if transaction.status == 'blocked' else 'warning' }} fs-6">
+                    {{ transaction.status|replace('_', ' ')|title }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Transaction ID</label>
+                            <span><code>{{ transaction.transaction_id }}</code></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Date & Time</label>
+                            <span>{{ transaction.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') if transaction.created_at else 'N/A' }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Amount</label>
+                            <span class="fs-4 fw-bold">${{ "%.2f"|format(transaction.amount) }} {{ transaction.currency }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Merchant</label>
+                            <span>{{ transaction.merchant }} <small class="text-muted">({{ transaction.merchant_category or 'N/A' }})</small></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Location</label>
+                            <span>{{ transaction.city or 'N/A' }}, {{ transaction.country or 'N/A' }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>IP Address</label>
+                            <span>{{ transaction.ip_address or 'N/A' }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Device</label>
+                            <span><i class="bi bi-{{ 'phone' if transaction.device_type == 'mobile' else 'laptop' }}"></i> {{ transaction.device_type or 'N/A' }} - {{ transaction.browser or 'N/A' }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-item">
+                            <label>Payment Type</label>
+                            <span>{{ transaction.payment_type|replace('_', ' ')|title if transaction.payment_type else 'N/A' }}</span>
+                        </div>
+                    </div>
+                    {% if transaction.decision_reason %}
+                    <div class="col-12">
+                        <div class="detail-item">
+                            <label>Decision Reason</label>
+                            <span>{{ transaction.decision_reason }}</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Risk Factors (Explainable AI) -->
+        {% if risk_factors %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightbulb me-2"></i>Why This Risk Score? (Explainable AI)</h5>
+            </div>
+            <div class="card-body">
+                {% for factor in risk_factors %}
+                <div class="risk-factor-card mb-3 p-3 border rounded">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0">
+                            <i class="bi bi-exclamation-{{ 'triangle text-danger' if factor.severity == 'high' else 'circle text-warning' if factor.severity == 'medium' else 'circle text-info' }}"></i>
+                            {{ factor.factor }}
+                        </h6>
+                        <div class="progress" style="width: 100px; height: 8px;">
+                            <div class="progress-bar bg-{{ 'danger' if factor.score > 60 else 'warning' if factor.score > 30 else 'success' }}"
+                                 style="width: {{ factor.score }}%"></div>
+                        </div>
+                    </div>
+                    <p class="text-muted mb-0 small">{{ factor.description }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Risk Score Gauge -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Risk Score</h5>
+            </div>
+            <div class="card-body text-center">
+                <div class="risk-score-circle risk-{{ 'success' if transaction.risk_score <= 30 else 'warning' if transaction.risk_score <= 60 else 'danger' }}">
+                    <span class="risk-score-value">{{ "%.0f"|format(transaction.risk_score) }}</span>
+                    <span class="risk-score-label">/ 100</span>
+                </div>
+                <p class="mt-2 mb-0">
+                    <span class="badge bg-{{ 'success' if transaction.risk_score <= 30 else 'warning' if transaction.risk_score <= 60 else 'danger' }} fs-6">
+                        {{ 'Low Risk' if transaction.risk_score <= 30 else 'Medium Risk' if transaction.risk_score <= 60 else 'High Risk' if transaction.risk_score <= 80 else 'Critical Risk' }}
+                    </span>
+                </p>
+                {% if transaction.fraud_probability %}
+                <p class="text-muted mt-2 small">ML Fraud Probability: {{ "%.2f"|format(transaction.fraud_probability * 100) }}%</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Risk Contribution Chart -->
+        {% if risk_factors %}
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Risk Contribution</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="detailContribChart" height="250"></canvas>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if risk_factors %}
+<script>
+    const factors = {{ risk_factors|tojson }};
+    if (factors.length > 0) {
+        new Chart(document.getElementById('detailContribChart'), {
+            type: 'radar',
+            data: {
+                labels: factors.map(f => f.factor),
+                datasets: [{
+                    label: 'Risk Score',
+                    data: factors.map(f => f.score),
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239,68,68,0.2)',
+                    pointBackgroundColor: '#ef4444'
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: { r: { beginAtZero: true, max: 100 }},
+                plugins: { legend: { display: false }}
+            }
+        });
+    }
+</script>
+{% endif %}
+{% endblock %}
